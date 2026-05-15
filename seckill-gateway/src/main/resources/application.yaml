@@ -1,0 +1,85 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: seckill-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: localhost:8070
+    gateway:
+      discovery:
+        locator:
+          enabled: true          # 开启基于 Nacos 服务发现的动态路由
+          lower-case-service-id: true
+      routes:
+        # 用户服务
+        - id: seckill-user
+          uri: lb://seckill-user
+          predicates:
+            - Path=/user/**
+          filters:
+            - StripPrefix=0
+            # 每个 IP 每秒最多 20 次请求（令牌桶）
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@ipKeyResolver}"
+
+        # 商品/活动服务
+        - id: seckill-product
+          uri: lb://seckill-product
+          predicates:
+            - Path=/activity/**
+          filters:
+            - StripPrefix=0
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 100
+                redis-rate-limiter.burstCapacity: 200
+                key-resolver: "#{@ipKeyResolver}"
+
+        # 秒杀核心服务（QPS 严格限制）
+        - id: seckill-seckill
+          uri: lb://seckill-seckill
+          predicates:
+            - Path=/seckill/**
+          filters:
+            - StripPrefix=0
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 500
+                redis-rate-limiter.burstCapacity: 1000
+                key-resolver: "#{@userKeyResolver}"
+
+        # 订单服务
+        - id: seckill-order
+          uri: lb://seckill-order
+          predicates:
+            - Path=/order/**
+          filters:
+            - StripPrefix=0
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                key-resolver: "#{@userKeyResolver}"
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+
+logging:
+  level:
+    com.seckill: debug
+    org.springframework.cloud.gateway: info

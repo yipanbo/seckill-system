@@ -1,0 +1,38 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: seckill-seckill
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+    sentinel:
+      transport:
+        dashboard: localhost:8080
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: seckill-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+
+# Sentinel 流控规则（生产环境建议通过 Dashboard 配置）
+# 秒杀接口 QPS 限制为 500
+sentinel:
+  flow:
+    seckill-do: 500
+
+logging:
+  level:
+    com.seckill: debug
